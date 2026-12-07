@@ -38,6 +38,14 @@ export function ComposerSettingsCard({ t }: ComposerSettingsCardProps): React.JS
   }
 
   const lockedByHost = !state.hostAllowed
+  // 与外部预测插件共存时让位：预测开关置灰并给出原因，停用对方后自动恢复
+  const yielded = state.yielded
+  const locked = lockedByHost || yielded
+  const predictionHint = lockedByHost
+    ? t('composer.predictionLocked')
+    : yielded
+      ? t('composer.predictionYielded')
+      : t('composer.predictionHint')
 
   return (
     <div className="wui-section-card wui-composer-settings" aria-label={t('composer.title')}>
@@ -51,20 +59,20 @@ export function ComposerSettingsCard({ t }: ComposerSettingsCardProps): React.JS
       <div className="wui-settings-row">
         <div className="wui-settings-row-label">
           <span className="wui-settings-row-title">{t('composer.prediction')}</span>
-          <span className="wui-settings-row-hint">{lockedByHost ? t('composer.predictionLocked') : t('composer.predictionHint')}</span>
+          <span className="wui-settings-row-hint">{predictionHint}</span>
         </div>
         <SegmentedControl<PredictionMode>
           id="workspace-ui-composer-prediction-mode"
           label={t('composer.prediction')}
           value={state.mode}
-          disabled={lockedByHost}
+          disabled={locked}
           options={[
             { value: 'off', label: t('composer.modeOff') },
             { value: 'continue', label: t('composer.modeContinue') },
             { value: 'all', label: t('composer.modeAll') },
           ]}
           onChange={(nextMode) => {
-            if (lockedByHost) return
+            if (locked) return
             setPredictionMode(nextMode)
           }}
         />
@@ -74,7 +82,7 @@ export function ComposerSettingsCard({ t }: ComposerSettingsCardProps): React.JS
           <span className="wui-settings-row-title">{t('composer.predictionModel')}</span>
           <span className="wui-settings-row-hint">{t('composer.predictionModelHint')}</span>
         </div>
-        <PredictionModelPicker t={t} disabled={lockedByHost || state.mode === 'off'} />
+        <PredictionModelPicker t={t} disabled={locked || state.mode === 'off'} />
       </div>
       <div className="wui-settings-row">
         <div className="wui-settings-row-label">

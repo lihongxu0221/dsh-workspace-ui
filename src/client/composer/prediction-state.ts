@@ -24,7 +24,11 @@ export interface PredictionSettingsState {
   readonly mode: PredictionMode
   /** Host 侧是否允许预测（配置未声明时默认允许）。 */
   readonly hostAllowed: boolean
-  /** 最终生效值：子插件启用且未处于 off 且 Host 允许才预测。 */
+  /** 已让位的外部预测插件模块名；`null` 表示无共存插件。 */
+  readonly yieldedTo: string | null
+  /** 是否处于让位态（与 {@link yieldedTo} 同步，便于组件直接判定）。 */
+  readonly yielded: boolean
+  /** 最终生效值：子插件启用、未处于 off、Host 允许、且未让位给外部预测插件。 */
   readonly enabled: boolean
   /** 是否允许空输入框推测（next 模式）：仅在 all 模式且全局生效时启用。 */
   readonly nextEnabled: boolean
@@ -61,14 +65,17 @@ export function parseStoredMode(raw: string | null): PredictionMode {
 let subPluginEnabled = true
 let currentMode = parseStoredMode(safeGetItem(PREDICTION_STORAGE_KEY))
 let hostAllowed = true
+let yieldedTo: string | null = null
 
 function snapshot(): PredictionSettingsState {
-  const effective = subPluginEnabled && hostAllowed && currentMode !== 'off'
+  const effective = subPluginEnabled && hostAllowed && currentMode !== 'off' && yieldedTo === null
   return {
     subPluginEnabled,
     userEnabled: currentMode !== 'off',
     mode: currentMode,
     hostAllowed,
+    yieldedTo,
+    yielded: yieldedTo !== null,
     enabled: effective,
     nextEnabled: effective && currentMode === 'all',
     continueEnabled: effective && (currentMode === 'continue' || currentMode === 'all'),
@@ -84,6 +91,7 @@ function publish(): void {
     next.userEnabled === cached.userEnabled &&
     next.mode === cached.mode &&
     next.hostAllowed === cached.hostAllowed &&
+    next.yieldedTo === cached.yieldedTo &&
     next.enabled === cached.enabled &&
     next.nextEnabled === cached.nextEnabled &&
     next.continueEnabled === cached.continueEnabled
@@ -149,6 +157,17 @@ export function setHostPredictionAllowed(allowed: boolean): void {
 /** 标记 workspace-ui-composer 子插件在 Host 侧的启用状态；未启用时设置卡片不渲染（对齐主题卡片）。 */
 export function setSubPluginEnabled(enabled: boolean): void {
   subPluginEnabled = enabled
+  publish()
+}
+
+/**
+ * 标记外部预测插件的共存让位状态。
+ * @param plugin 已启用的外部预测插件模块名；`null` 表示无共存，恢复本插件预测
+ */
+export function setPredictionYieldedTo(plugin: string | null): void {
+  const next = plugin === undefined || plugin === '' ? null : plugin
+  if (next === yieldedTo) return
+  yieldedTo = next
   publish()
 }
 

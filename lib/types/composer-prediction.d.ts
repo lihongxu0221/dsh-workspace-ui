@@ -21,7 +21,7 @@ declare function extractToolResultText(block: any): string;
  */
 declare function buildPrompt(session: any, options: any, mode: string, draft: string): string | null;
 /** Split model output into clean, de-duplicated, bounded candidates. */
-declare function normalizeCandidates(text: string, maximum: number, draft: string, cue?: string): string[];
+declare function normalizeCandidates(text: string, maximum: number, draft: string, cue?: string, echoes?: ReadonlySet<string>): string[];
 declare function boundSuggestion(line: string): string;
 export { normalizeCandidates, boundSuggestion, buildPrompt, extractToolResultText, resolveRoute, };
 //# sourceMappingURL=composer-prediction.d.ts.map

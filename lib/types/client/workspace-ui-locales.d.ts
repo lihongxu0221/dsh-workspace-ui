@@ -174,6 +174,7 @@ export declare const zh: {
     readonly 'composer.prediction': "智能输入预测";
     readonly 'composer.predictionHint': "关闭、仅打字停顿续写、或同时启用空框推测与续写；按 Tab 采纳。";
     readonly 'composer.predictionLocked': "已在当前 Profile 的插件配置中关闭（cordis.patch.yml → workspace-ui-composer 的 prediction），此处不可开启。";
+    readonly 'composer.predictionYielded': "已让位给当前 Profile 启用的 dsh-composer-predictions 插件（同时启用会重复请求模型并抢占 Tab 键）；停用该插件后自动恢复。";
     readonly 'composer.modeOff': "关闭";
     readonly 'composer.modeContinue': "仅续写";
     readonly 'composer.modeAll': "推测+续写";

@@ -78,6 +78,7 @@ export const de: Record<WorkspaceUiKey, string> = {
   'composer.prediction': 'Intelligente Eingabevorhersage',
   'composer.predictionHint': 'Aus, nur Fortsetzung bei Tipppausen oder beides; mit Tab übernehmen.',
   'composer.predictionLocked': 'In der Profilkonfiguration deaktiviert (cordis.patch.yml → workspace-ui-composer prediction); kann hier nicht aktiviert werden.',
+  'composer.predictionYielded': 'Weicht dem im aktuellen Profil aktivierten Plugin dsh-composer-predictions (beide zusammen verdoppeln Modellanfragen und konkurrieren um die Tab-Taste); nach dessen Deaktivierung wird automatisch wieder übernommen.',
   'composer.modeOff': 'Aus',
   'composer.modeContinue': 'Nur Fortsetzung',
   'composer.modeAll': 'Vorhersage & Fortsetzung',

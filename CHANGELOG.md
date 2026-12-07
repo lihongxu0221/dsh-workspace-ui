@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Sync two fixes from `@michengai/dsh-codex-ui` 2.4.17. (1) Coexistence with the
+  external `dsh-composer-predictions` plugin: the composer reads the plugin
+  inventory (`remote.pluginInventory.list()`, throttled to once a minute and
+  refreshed on focus and when the settings dialog opens), and when that plugin is
+  enabled it stops requesting predictions, leaves `Tab` to it, and says so in the
+  settings card; disabling the other plugin restores predictions automatically.
+  The probe fails open, so a host without the inventory remote behaves as before.
+  (2) Continuation prompts now follow the language of the draft, and candidates
+  that verbatim repeat a recent assistant reply are dropped
+  (`src/prediction-echo.ts`, 60-character floor).
 - Upgrade the DSH client generation pinned in `devDependencies` from
   `0.2.2-rc.3` to `0.2.2-rc.5` (`@deepseek-ai/cordis` stays `^4.1.0`) and
   regenerate `pnpm-lock.yaml`; rebuild `lib/client.js`, `lib/index.js` and the

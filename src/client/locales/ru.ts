@@ -78,6 +78,7 @@ export const ru: Record<WorkspaceUiKey, string> = {
   'composer.prediction': 'Интеллектуальное предсказание ввода',
   'composer.predictionHint': 'Отключено, только автодополнение при паузе, или оба варианта; Tab для принятия.',
   'composer.predictionLocked': 'Отключено в настройках профиля (cordis.patch.yml → workspace-ui-composer prediction); здесь включить невозможно.',
+  'composer.predictionYielded': 'Уступает плагину dsh-composer-predictions, включённому в текущем профиле (вместе они дублируют запросы к модели и конфликтуют по клавише Tab); после его отключения работа восстанавливается автоматически.',
   'composer.modeOff': 'Выкл',
   'composer.modeContinue': 'Только продолжение',
   'composer.modeAll': 'Предсказание и продолжение',

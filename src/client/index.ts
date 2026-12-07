@@ -117,6 +117,8 @@ const NS = 'workspace'
  */
 export const inject = [
   'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote.directoryPicker', 'layout', 'shortcuts', 'remoteAccess',
+  // 只读插件清单：用于与外部预测插件共存时让位（缺失时探测自动 fail-open）
+  'remote.pluginInventory',
 ]
 
 /**

@@ -78,6 +78,7 @@ export const ja: Record<WorkspaceUiKey, string> = {
   'composer.prediction': 'スマート入力予測',
   'composer.predictionHint': '無効、入力停止時の続きのみ、または予測＋続きの両方。Tab で採用。',
   'composer.predictionLocked': '現在のプロファイルのプラグイン設定で無効化されています（cordis.patch.yml → workspace-ui-composer の prediction）。ここでは有効にできません。',
+  'composer.predictionYielded': 'このプロファイルで有効な dsh-composer-predictions プラグインに譲っています（同時に有効にするとモデル呼び出しが重複し Tab キーが競合します）。無効化すると自動的に復帰します。',
   'composer.modeOff': 'オフ',
   'composer.modeContinue': '続きのみ',
   'composer.modeAll': '予測＋続き',

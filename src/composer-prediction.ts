@@ -4,6 +4,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { WORKSPACE_UI_API_ENDPOINTS } from './business-api.ts'
+import { echoIdentities, isAssistantEcho } from './prediction-echo.ts'
 
 export const name = 'composer-predictions'
 
@@ -59,6 +60,7 @@ const CONTINUE_SYSTEM_PROMPT = [
   'draft text that ends at the caret.',
   'Write what should come next, as the user would type it.',
   'Rules:',
+  '- Write in the language of the draft text, even when the conversation is in another language.',
   '- Return up to {max} alternative continuations, most likely first, one per line.',
   '- Continue from the end of the draft; never repeat text the draft already contains.',
   '- Start with a space only when the draft needs one before the next word.',
@@ -410,7 +412,8 @@ async function predict(ctx: any, options: any, session: any, sessionId: string, 
   if (finish.kind === 'max-tokens') text = text.slice(0, text.lastIndexOf('\n') + 1)
 
   const cue = mode === 'continue' ? CONTINUE_CUE : NEXT_CUE
-  const items = normalizeCandidates(text, options.maxSuggestions, mode === 'continue' ? draft : '', cue)
+  const echoes = echoIdentities(recentAssistantTexts(session))
+  const items = normalizeCandidates(text, options.maxSuggestions, mode === 'continue' ? draft : '', cue, echoes)
   return items.length === 0 ? { items: [], reason: 'empty' } : { items }
 }
 
@@ -612,8 +615,35 @@ function clip(text: string, maximum: number) {
   return text.length > maximum ? `${text.slice(0, maximum)}…` : text
 }
 
+/**
+ * 最近若干条助手回复的正文，供「逐字回声」过滤使用。
+ * 只取正文、不做截断，长度判定交给 {@link echoIdentities}。
+ */
+function recentAssistantTexts(session: any, maximum = 40): string[] {
+  const texts: string[] = []
+  let messages: any[]
+  try {
+    messages = session.deriveMessages()
+  } catch {
+    // 会话不可读时退化为「不做回声过滤」，预测本身仍可工作
+    return texts
+  }
+  for (const message of messages) {
+    if (message === null || typeof message !== 'object' || message.role !== 'assistant') continue
+    const text = plainText(Array.isArray(message.content) ? message.content : [])
+    if (text !== '') texts.push(text)
+  }
+  return texts.slice(-maximum)
+}
+
 /** Split model output into clean, de-duplicated, bounded candidates. */
-function normalizeCandidates(text: string, maximum: number, draft: string, cue = ''): string[] {
+function normalizeCandidates(
+  text: string,
+  maximum: number,
+  draft: string,
+  cue = '',
+  echoes: ReadonlySet<string> = new Set<string>(),
+): string[] {
   const items = []
   const seen = new Set()
   const prefix = draft === '' ? '' : draft.trimEnd()
@@ -649,6 +679,7 @@ function normalizeCandidates(text: string, maximum: number, draft: string, cue =
 
     const identity = identityOf(body)
     if (isInstructionEcho(identity, cueIdentity)) continue
+    if (isAssistantEcho(body, echoes)) continue
     if (seen.has(identity)) continue
     seen.add(identity)
     items.push(body)

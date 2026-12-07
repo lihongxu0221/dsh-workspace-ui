@@ -25,9 +25,11 @@ import {
   getPredictionSettingsState,
   observePredictionSettings,
   setHostPredictionAllowed,
+  setPredictionYieldedTo,
   setSubPluginEnabled,
   subscribePredictionSettings,
 } from './prediction-state.ts'
+import { createPredictionCoexistenceProbe } from './prediction-coexistence.ts'
 import { NEW_CONVERSATION_STYLE } from './new-conversation-style.ts'
 import { prefillNewConversation } from './new-conversation-draft.ts'
 
@@ -83,9 +85,29 @@ function installComposerStyles(doc: Document = document): () => void {
  *
  * 当子插件关闭时，所有增强功能彻底注销并恢复 DSH 官方原生输入区。
  */
+/** 与外部预测插件共存探测的最小间隔：清单读取走 Remote，不必每 15 秒一次。 */
+const COEXISTENCE_PROBE_INTERVAL_MS = 60_000
+
 export function observeComposerEnhancements(ctx: Context): () => void {
   let disposed = false
   let cleanActive: (() => void) | undefined
+
+  // 共存探测：让位给已启用的 dsh-composer-predictions，避免重复请求与 Tab 键争用
+  const probeCoexistence = createPredictionCoexistenceProbe(ctx)
+  let coexistenceCheckedAt = 0
+  let coexistenceInflight = false
+  const syncCoexistence = async (force = false): Promise<void> => {
+    if (disposed || coexistenceInflight) return
+    const now = Date.now()
+    if (!force && now - coexistenceCheckedAt < COEXISTENCE_PROBE_INTERVAL_MS) return
+    coexistenceCheckedAt = now
+    coexistenceInflight = true
+    try {
+      setPredictionYieldedTo(await probeCoexistence())
+    } finally {
+      coexistenceInflight = false
+    }
+  }
 
   const activate = (): (() => void) => {
     const cleaners: (() => void)[] = []
@@ -193,6 +215,8 @@ export function observeComposerEnhancements(ctx: Context): () => void {
     setSubPluginEnabled(status.enabled)
     // 站点级配置先行落地：用户开关只能在其为真时生效
     setHostPredictionAllowed(status.prediction)
+    // 共存让位：外部预测插件启用时不发预测请求，也不渲染 ghost
+    void syncCoexistence()
     if (status.enabled) {
       if (!cleanActive) cleanActive = activate()
     } else {
@@ -204,9 +228,10 @@ export function observeComposerEnhancements(ctx: Context): () => void {
   // 首帧立即同步激活，确保输入框美化样式与能力零延迟常驻，不出现未美化闪烁
   cleanActive = activate()
   void sync()
+  void syncCoexistence(true)
 
-  // 1. 窗口重新获得焦点时同步
-  const onFocus = () => { void sync() }
+  // 1. 窗口重新获得焦点时同步（共存探测同时强制刷新，插件启停后无需刷新页面）
+  const onFocus = () => { void sync(); void syncCoexistence(true) }
   if (typeof window !== 'undefined') {
     window.addEventListener('focus', onFocus)
   }
@@ -221,6 +246,8 @@ export function observeComposerEnhancements(ctx: Context): () => void {
             if (node instanceof HTMLElement) {
               if (node.getAttribute('data-shortcut-modal') === 'settings' || node.querySelector?.('[data-shortcut-modal="settings"]')) {
                 void sync()
+                // 打开设置卡片时强制复核共存态，避免 60 秒节流让提示滞后
+                void syncCoexistence(true)
                 return
               }
             }

@@ -21,7 +21,11 @@ export interface PredictionSettingsState {
     readonly mode: PredictionMode;
     /** Host 侧是否允许预测（配置未声明时默认允许）。 */
     readonly hostAllowed: boolean;
-    /** 最终生效值：子插件启用且未处于 off 且 Host 允许才预测。 */
+    /** 已让位的外部预测插件模块名；`null` 表示无共存插件。 */
+    readonly yieldedTo: string | null;
+    /** 是否处于让位态（与 {@link yieldedTo} 同步，便于组件直接判定）。 */
+    readonly yielded: boolean;
+    /** 最终生效值：子插件启用、未处于 off、Host 允许、且未让位给外部预测插件。 */
     readonly enabled: boolean;
     /** 是否允许空输入框推测（next 模式）：仅在 all 模式且全局生效时启用。 */
     readonly nextEnabled: boolean;
@@ -44,6 +48,11 @@ export declare function setPredictionEnabled(enabled: boolean): void;
 export declare function setHostPredictionAllowed(allowed: boolean): void;
 /** 标记 workspace-ui-composer 子插件在 Host 侧的启用状态；未启用时设置卡片不渲染（对齐主题卡片）。 */
 export declare function setSubPluginEnabled(enabled: boolean): void;
+/**
+ * 标记外部预测插件的共存让位状态。
+ * @param plugin 已启用的外部预测插件模块名；`null` 表示无共存，恢复本插件预测
+ */
+export declare function setPredictionYieldedTo(plugin: string | null): void;
 /** 测试用：按当前 localStorage 与默认 hostAllowed 重建内存状态。 */
 export declare function refreshPredictionSettingsSnapshot(): void;
 /** 监听跨标签页与同窗口的设置变更。返回卸载函数。 */

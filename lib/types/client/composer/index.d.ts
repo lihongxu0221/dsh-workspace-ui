@@ -10,13 +10,5 @@ export declare function fetchComposerStatus(): Promise<{
     enabled: boolean;
     prediction: boolean;
 }>;
-/**
- * 启动并管理 Composer 输入框核心增强能力：
- * 1. 终端风格输入历史记录与召回 (↑/↓)
- * 2. 输入框宽度初始化与拖拽手柄
- * 3. 新建会话建议卡片
- *
- * 当子插件关闭时，所有增强功能彻底注销并恢复 DSH 官方原生输入区。
- */
 export declare function observeComposerEnhancements(ctx: Context): () => void;
 //# sourceMappingURL=index.d.ts.map

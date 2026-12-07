@@ -78,6 +78,7 @@ export const es: Record<WorkspaceUiKey, string> = {
   'composer.prediction': 'Predicción de entrada en línea',
   'composer.predictionHint': 'Desactivado, solo continuación al pausar escritura, o ambos; pulse Tab para aceptar.',
   'composer.predictionLocked': 'Deshabilitado por la configuración del perfil (cordis.patch.yml → workspace-ui-composer prediction); no se puede habilitar aquí.',
+  'composer.predictionYielded': 'Cede el control al plugin dsh-composer-predictions activado en este perfil (ambos duplican las solicitudes al modelo y compiten por la tecla Tab); se recupera automáticamente al desactivarlo.',
   'composer.modeOff': 'Desactivado',
   'composer.modeContinue': 'Solo continuación',
   'composer.modeAll': 'Predicción y continuación',
