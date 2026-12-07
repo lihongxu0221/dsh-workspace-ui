@@ -1,6 +1,6 @@
 # 工作区 UI 集成说明与执行计划
 
-本文记录把 `@michengai/dsh-codex-ui` 2.2.5–2.4.0 并入
+本文记录把 `@michengai/dsh-codex-ui` 2.2.5–2.4.17 并入
 `@lihongxu0221/dsh-workspace-ui` 的完整对照、冲突处理、
 实施顺序、验证结果与已知限制。当前仓库已经按本文第 0 至第 3 批完成实现，
 后续维护可以按同一顺序重放。
@@ -8,7 +8,7 @@
 ## 0. 基线与约束
 
 参考仓库：https://github.com/MichengAI/dsh-codex-ui，审计时 main 为
-`94767457`，版本 2.4.0（首次并入基线为 `828a096` / 2.2.5）。
+`09bffcf6`，版本 2.4.17（首次并入基线为 `828a096` / 2.2.5）。
 
 已同步的参考版本（逐日增量）：
 
@@ -24,6 +24,22 @@
   尾巴，唯一标题不受影响）；同一版本的主要功能“可搜索、键盘友好的项目
   选择器”未移植（见第 7 节）；2.3.0 只是把宿主兼容基线抬到 0.2.2 系列并
   删除旧版回退，属声明性变更，不产生功能差异。
+- 2.4.0 → 2.4.17（增量按功能归属，纯参考内部重构不计）：
+  - 已移植：2.4.0「同名项目最短可区分后缀」保持；2.4.17 的两项——
+    ① 与外部 `dsh-composer-predictions` 共存时自动让位（本插件通过
+    `remote.pluginInventory.list()` 读出已启用的该插件，置位后不发预测请求、
+    不渲染幽灵层，设置卡片提示原因，停用对方后自动恢复，见
+    `src/client/composer/prediction-coexistence.ts` 与
+    `prediction-state.ts` 的 `setPredictionYieldedTo`）；② 续写提示改写成
+    「跟随草稿语言」，并过滤与最近助手回复逐字相同的候选（`src/prediction-echo.ts`）。
+  - 已具备（无需动作）：2.4.8 侧 conversation 首条消息不自动改名（本插件
+    `src/session-title.ts` 的 `shouldSkipAutoTitle`）、2.4.12 设置玻璃只作用于
+    设置、切换会话释放 observer、2.4.13 新会话选择器文字回转、2.4.16 侧栏
+    抽屉误拾设置玻璃的**方向**（但选择器过宽，见第 7 节）。
+  - 未移植：2.4.8 新会话行保留第三方 `sidebar.session.action` 按钮（本插件
+    自绘新会话行，接入需并排布局与拖拽钉住透传，属中等改动）、2.4.14 预测
+    提示词的内部上下文过滤与问答 `answers` 重排、2.4.16 macOS 玻璃底色与
+    第三方页面抽屉污染、2.4.17 本地化 README 与 THIRD-PARTY-NOTICES。
 
 宿主依赖基线：`devDependencies` 的 34 个 `@deepseek-ai/dsh-*` 已从
 0.2.2-rc.3 升到 0.2.2-rc.5（`@deepseek-ai/cordis` 维持 `^4.1.0`），并按
