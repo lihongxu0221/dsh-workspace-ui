@@ -61,6 +61,7 @@ import { RowActionToast } from './session-actions/RowActionToast.tsx'
 import { registerToasts } from './toast/register.ts'
 import { SessionIdMenuItem } from './session-actions/SessionId.tsx'
 import { WorkspacePicker } from './WorkspacePicker.tsx'
+import { setWorkspaceContextMenuHost } from './workspace-context-menu.ts'
 import { en, zh, type WorkspaceKey } from './locales.ts'
 import { AboutSection } from './AboutSection.tsx'
 import { observeComposerEnhancements } from './composer/index.tsx'
@@ -128,6 +129,9 @@ export const inject = [
  * @param ctx - client root context.
  */
 export function apply(ctx: Context): void {
+  // Host-contributed workspace menu actions are resolved lazily from this
+  // context; hosts without a contextMenus service simply contribute nothing.
+  setWorkspaceContextMenuHost(ctx)
   const sessions = ctx.get('sessions') as ISessions
   const workspaces = ctx.get('workspaces') as IWorkspaces
   // One viewing-store instance, created here as ui-layout does for its layout

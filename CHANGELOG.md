@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Consume the host's `ctx.contextMenus` workspace contributions in the workspace
+  row menu (`src/client/workspace-context-menu.ts`). Host actions now appear
+  between the browser's own rows and the destructive tail — "Reveal in file
+  manager" on the current baseline, and "Archive all sessions" once the client
+  baseline moves to DSH 0.2.3-alpha.4. Contributions are resolved lazily per open
+  menu and subscribed, so an async provider that finishes while the menu is up
+  still lands. The browser's own rename and delete keep their dialogs, toasts and
+  translations: those two providers are filtered out. A host without a
+  `contextMenus` service contributes nothing and the menu behaves as before.
+
 - Sync two fixes from `@michengai/dsh-codex-ui` 2.4.17. (1) Coexistence with the
   external `dsh-composer-predictions` plugin: the composer reads the plugin
   inventory (`remote.pluginInventory.list()`, throttled to once a minute and

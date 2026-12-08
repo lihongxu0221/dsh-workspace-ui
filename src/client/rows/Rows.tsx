@@ -21,9 +21,14 @@ import {
   IconTriangleRightFillRegular, IconUnarchiveOutlineRegular, Menu, relativeTime, StateDot, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { MenuActionView } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import { abbreviateHomePath } from '@deepseek-ai/dsh-util-workspace-path'
 import { workspaceSourcePaths } from '../tree.ts'
+import {
+  contributedActionId, contributedWorkspaceEntries, resolveWorkspaceMenu,
+  type WorkspaceMenuResolution,
+} from '../workspace-context-menu.ts'
 import type { MenuOpenState, WorkspaceUIProps } from '../contract/slots.ts'
 import type { GroupNode, SearchResultNode, SessionNode } from '../tree.ts'
 import css from './Rows.module.css'
@@ -324,7 +329,36 @@ export function ProjectRowItem({ group, containsCurrentDescendant = false, onTog
   const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
   const [menuOpen, setMenuOpen] = useState(false)
   const extraFolders = group.folders ?? []
-  const workspaceMenuItems = [
+  // Host contributions (Reveal in file manager today, Archive all sessions from
+  // DSH 0.2.3-alpha.4) are resolved while this row's menu is open; the snapshot
+  // may change while it is up (an async provider finishing), so it is subscribed.
+  const [contributedViews, setContributedViews] = useState<readonly MenuActionView[]>([])
+  const resolutionRef = useRef<WorkspaceMenuResolution | undefined>(undefined)
+  const workspaceId = row.workspaceId
+  const workspacePath = row.cwd
+  useEffect(() => {
+    if (!menuOpen || workspaceId === undefined || workspacePath === undefined) {
+      setContributedViews([])
+      return
+    }
+    const resolution = resolveWorkspaceMenu({
+      workspaceId,
+      path: workspacePath,
+      displayTitle: label,
+    })
+    if (resolution === undefined) return
+    resolutionRef.current = resolution
+    const sync = () => { setContributedViews(resolution.source.getSnapshot()) }
+    sync()
+    const unsubscribe = resolution.source.subscribe(sync)
+    return () => {
+      unsubscribe()
+      if (resolutionRef.current === resolution) resolutionRef.current = undefined
+      resolution.dispose()
+    }
+  }, [menuOpen, workspaceId, workspacePath, label])
+  const contributedItems = contributedWorkspaceEntries(contributedViews)
+  const ownMenuItems = [
     ...(actions?.edit === undefined ? [] : [{ id: 'edit', label: t('menu.editProject'), icon: <IconEditOutlineRegular /> }]),
     ...(actions?.removeFolder === undefined || extraFolders.length === 0
       ? []
@@ -348,6 +382,12 @@ export function ProjectRowItem({ group, containsCurrentDescendant = false, onTog
       }]),
     { id: 'rename', label: t('rename'), icon: <IconEditOutlineRegular /> },
     { id: 'delete', label: t('delete.workspace'), icon: <IconTrashOutlineRegular />, danger: true },
+  ]
+  // Host rows sit between the browser's own actions and the destructive tail.
+  const workspaceMenuItems = [
+    ...ownMenuItems.slice(0, -2),
+    ...contributedItems,
+    ...ownMenuItems.slice(-2),
   ]
   const ownRow = (
     <div
@@ -383,6 +423,11 @@ export function ProjectRowItem({ group, containsCurrentDescendant = false, onTog
             items={workspaceMenuItems}
             onSelect={(id) => {
               setMenuOpen(false)
+              const contributed = contributedActionId(id)
+              if (contributed !== undefined) {
+                resolutionRef.current?.select(contributed)
+                return
+              }
               if (id === 'edit') {
                 actions.edit?.()
                 return
