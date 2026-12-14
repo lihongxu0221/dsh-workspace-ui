@@ -1,6 +1,6 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import React from 'react'
-import { render, unmountComponentAtNode } from 'react-dom'
+import { createRoot, type Root } from 'react-dom/client'
 import { WORKSPACE_UI_API_ENDPOINTS } from '../../business-api.ts'
 import { SidebarNav } from './SidebarNav.tsx'
 import { readSidebarCollapse } from './collapsed.ts'
@@ -46,6 +46,7 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
   let collapsedObserver: MutationObserver | null = null
   let cleanupStyles: (() => void) | null = null
   let currentContainer: HTMLElement | null = null
+  let currentRoot: Root | null = null
   let currentSidebarRoot: HTMLElement | null = null
   let rafPending = false
   let isEnabled = false
@@ -78,10 +79,11 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
     collapsedObserver = null
     if (currentContainer) {
       try {
-        unmountComponentAtNode(currentContainer)
+        currentRoot?.unmount()
       } catch {
         // 忽略 unmount 报错
       }
+      currentRoot = null
       currentContainer.remove()
       currentContainer = null
     }
@@ -142,8 +144,9 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
       sidebarRoot.insertBefore(container, mountAnchor)
       currentContainer = container
 
-      // 渲染独立 React 树 (复用宿主 react-dom 静态提供的 render)
-      render(React.createElement(SidebarNav, { ctx }), container)
+      // 渲染独立 React 树 (React 19：createRoot 代替已移除的 render)
+      currentRoot = createRoot(container)
+      currentRoot.render(React.createElement(SidebarNav, { ctx }))
 
       // 成功挂载并渲染后标记宿主侧栏根节点
       sidebarRoot.setAttribute(SIDEBAR_ACTIVE_ATTR, 'true')
@@ -153,10 +156,11 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
     } catch {
       // 容错保障：挂载或渲染失败时彻底清理，绝不隐藏宿主原生入口
       try {
-        unmountComponentAtNode(container)
+        currentRoot?.unmount()
       } catch {
         // 忽略 unmount 报错
       }
+      currentRoot = null
       container.remove()
       currentContainer = null
       sidebarRoot.removeAttribute(SIDEBAR_ACTIVE_ATTR)

@@ -23,6 +23,9 @@ import type {
   IWorkspaces, SessionActivity, WorkspaceArchiveError, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { RemoteEndpoint } from '@deepseek-ai/dsh-api-remote-access/client'
+// Type-only: pulls the desktopFiles Remote namespace that replaced
+// `remote.session.openWorkspacePath` for opening/revealing a folder.
+import type {} from '@deepseek-ai/dsh-api-workspace-files/remote'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { HostObservable, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
@@ -37,6 +40,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 // Type-only: pulls the Session root standard-hook merge.
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+// Type-only: useSessionStatus now lives here as a root standard hook.
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
@@ -118,6 +123,10 @@ const NS = 'workspace'
  */
 export const inject = [
   'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote.directoryPicker', 'layout', 'shortcuts', 'remoteAccess',
+  // 宿主会话状态服务：useSessionStatus 已从 slot 注入面移到此处（0.3.0-rc.1）
+  'uiSession', 'uiSession.sessionStatus',
+  // 桌面文件动作：openWorkspacePath 已迁到 desktopFiles 命名空间
+  'remote.desktopFiles',
   // 只读插件清单：用于与外部预测插件共存时让位（缺失时探测自动 fail-open）
   'remote.pluginInventory',
 ]
@@ -385,7 +394,12 @@ export function apply(ctx: Context): void {
     openFolder: (path) => {
       // Omit `action`: the Host opens the directory itself (Explorer, Finder, or
       // xdg-open). `reveal` would select it in the parent instead.
-      void ctx.remote.session.openWorkspacePath({ path }).then((result) => {
+      const desktopFiles = ctx.remote.desktopFiles
+      if (!desktopFiles) {
+        console.warn('open folder unavailable: desktopFiles Remote is not mounted')
+        return
+      }
+      void desktopFiles.open({ path }).then((result) => {
         if (!result.ok) console.warn('open folder rejected:', result.error.message)
       }, (reason: unknown) => {
         console.warn('open folder rejected:', reason)
@@ -394,8 +408,10 @@ export function apply(ctx: Context): void {
     // The same seam, but the caller gets the failure: a dialog row reports it
     // next to itself instead of only writing to the console.
     revealFolder: async (path) => {
+      const desktopFiles = ctx.remote.desktopFiles
+      if (!desktopFiles) return 'desktop file actions are unavailable on this host'
       try {
-        const result = await ctx.remote.session.openWorkspacePath({ path })
+        const result = await desktopFiles.open({ path })
         return result.ok ? null : result.error.message
       } catch (error) {
         return error instanceof Error ? error.message : String(error)
