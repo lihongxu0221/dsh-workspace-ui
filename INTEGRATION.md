@@ -51,6 +51,17 @@
     一次就会把尚未出现的入口永久挪进「更多」末尾；现在已保存的入口原样保留，
     老存档里缺失的旧固定项补回常驻区首部（迁移）。
 
+- 2.4.20 → 2.4.21（仅 #133 一条）：
+  - 已移植：内联预测提示里的 `Tab` 键帽改用宿主 UI 字体（`<kbd>` 的浏览器
+    默认值是等宽字体），并给空输入态提示补右侧对称留白，不再贴住输入卡
+    右边缘（`src/client/composer/ComposerPredictionOverlay.tsx` 的
+    `KEYCAP_STYLE` 与容器 `paddingRight`）。
+  - 同时修掉两处本插件自身的既有缺陷（非参考条目）：`max-tokens` 截断在
+    单行文本上 `lastIndexOf('\n') === -1` 会把候选清空
+    （新增 `src/prediction-lines.ts` 的 `trimToWholeLines`）；新建页宽度手柄
+    写入 `data-dcu-width-handle` 而 CSS 与清理逻辑查 `data-wui-width-handle`，
+    导致手柄从未显示（`src/client/composer/composer-width.ts`）。
+
 宿主依赖基线：`devDependencies` 的 37 个 `@deepseek-ai/dsh-*` 已从
 0.2.2-rc.5 升到 **0.3.0-rc.1**（`@deepseek-ai/cordis` 同步从 `^4.1.0` 升到
 `^4.2.0`，React 从 18.3 升到 19.3.1），并按 rc.1 重建 `pnpm-lock.yaml` 与
@@ -71,7 +82,7 @@
 新会话页工作区菜单同步对齐参考：没有系统原生目录对话框的宿主不再显示
 「添加工作区」行（`requireNativeDialog`）。
 
-当前仓库：`@lihongxu0221/dsh-workspace-ui` 0.8.8，
+当前仓库：`@lihongxu0221/dsh-workspace-ui` 0.8.10，
 工作区为 `E:\AI\Agents\Deepseek Harness\DSH\dsh-workspace-ui`。
 
 硬约束：

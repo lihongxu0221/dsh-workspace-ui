@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Sync `@michengai/dsh-codex-ui` 2.4.21 (#133): the `Tab` keycap in inline
+  prediction hints now uses the host UI font instead of the browser's monospace
+  `<kbd>` default, and empty-composer hints reserve symmetric right-side spacing
+  so the keycap no longer sits flush against the input card's edge
+  (`src/client/composer/ComposerPredictionOverlay.tsx`).
+
+- Keep a one-line prediction candidate on `max-tokens` truncation. The previous
+  code sliced to the last newline, which is `-1` for single-line text and
+  therefore emptied the candidate; the trimmed text now falls back to the whole
+  line when there is no newline (`src/prediction-lines.ts`, used by
+  `src/composer-prediction.ts`).
+
+- Fix the new-session width handles never appearing: the element was stamped
+  with `data-dcu-width-handle` while the injected CSS and the teardown query
+  target `data-wui-width-handle` (`src/client/composer/composer-width.ts`).
+
 - Consume the host's `ctx.contextMenus` workspace contributions in the workspace
   row menu (`src/client/workspace-context-menu.ts`). Host actions now appear
   between the browser's own rows and the destructive tail — "Reveal in file
