@@ -1,6 +1,6 @@
 # 工作区 UI 集成说明与执行计划
 
-本文记录把 `@michengai/dsh-codex-ui` 2.2.5–2.4.17 并入
+本文记录把 `@michengai/dsh-codex-ui` 2.2.5–2.4.20 并入
 `@lihongxu0221/dsh-workspace-ui` 的完整对照、冲突处理、
 实施顺序、验证结果与已知限制。当前仓库已经按本文第 0 至第 3 批完成实现，
 后续维护可以按同一顺序重放。
@@ -8,7 +8,7 @@
 ## 0. 基线与约束
 
 参考仓库：https://github.com/MichengAI/dsh-codex-ui，审计时 main 为
-`09bffcf6`，版本 2.4.17（首次并入基线为 `828a096` / 2.2.5）。
+`2fee0c58`，版本 2.4.20（首次并入基线为 `828a096` / 2.2.5）。
 
 已同步的参考版本（逐日增量）：
 
@@ -41,13 +41,37 @@
     提示词的内部上下文过滤与问答 `answers` 重排、2.4.16 macOS 玻璃底色与
     第三方页面抽屉污染、2.4.17 本地化 README 与 THIRD-PARTY-NOTICES。
 
-宿主依赖基线：`devDependencies` 的 34 个 `@deepseek-ai/dsh-*` 已从
-0.2.2-rc.3 升到 0.2.2-rc.5（`@deepseek-ai/cordis` 维持 `^4.1.0`），并按
-rc.5 重建 `pnpm-lock.yaml` 与 `lib/` 产物；contract-check 对 rc.5 全 PASS，
-类型与单测全绿。新会话页工作区菜单同步对齐参考：没有系统原生目录对话框的
-宿主不再显示「添加工作区」行（`requireNativeDialog`）。
+- 2.4.17 → 2.4.20（2.4.18 为纯文档，2.4.19 为发布整理）：
+  - 已移植（2.4.20「侧栏 Plugins 可重排」）：`plugins` 不再是宿主固定项，
+    与其它入口一样可拖进「更多」、在常驻区重排，常驻区为空时仍留有落点
+    （`src/client/sidebar/layout.ts` 的 `DEFAULT_PINNED` / `moveEntry`，
+    `SidebarNav.tsx` 的投放守卫与 `data-empty` / `data-drop-active`）。
+  - 已修复（2.4.20 同一条的第 2 项）：布局对齐不再把「当前尚未注册」的入口
+    当成已删除。旧实现从 `available` 里过滤掉未出现的 id，侧栏加载期间拖动
+    一次就会把尚未出现的入口永久挪进「更多」末尾；现在已保存的入口原样保留，
+    老存档里缺失的旧固定项补回常驻区首部（迁移）。
 
-当前仓库：`@lihongxu0221/dsh-workspace-ui` 0.8.3，
+宿主依赖基线：`devDependencies` 的 37 个 `@deepseek-ai/dsh-*` 已从
+0.2.2-rc.5 升到 **0.3.0-rc.1**（`@deepseek-ai/cordis` 同步从 `^4.1.0` 升到
+`^4.2.0`，React 从 18.3 升到 19.3.1），并按 rc.1 重建 `pnpm-lock.yaml` 与
+`lib/` 产物；contract-check 对 rc.1 全 PASS，类型与单测全绿。0.3.0-rc.1 的
+三处破坏面已一并适配：
+
+- `useSessionStatus` 离开 `sidebar.workspaces` 的注入面，改为
+  `@deepseek-ai/dsh-client-ui-session-status/client` 提供的 root standard
+  hook。插件只需 type-only 引入该包并让 `inject` 声明 `uiSession` /
+  `uiSession.sessionStatus`，`src/client/rows/WorkspaceUI.tsx` 零改动。
+- `remote.session.openWorkspacePath` 迁到 `desktopFiles` Remote 命名空间
+  （`remote.desktopFiles.open`，参数与结果不变），见 `src/client/index.ts`
+  的 `openFolder` / `revealFolder`。
+- React 19 移除了 `react-dom` 的 `render` / `unmountComponentAtNode`，
+  独立挂载的侧栏导航与设置页头部改用 `createRoot().render()` /
+  `root.unmount()`。
+
+新会话页工作区菜单同步对齐参考：没有系统原生目录对话框的宿主不再显示
+「添加工作区」行（`requireNativeDialog`）。
+
+当前仓库：`@lihongxu0221/dsh-workspace-ui` 0.8.8，
 工作区为 `E:\AI\Agents\Deepseek Harness\DSH\dsh-workspace-ui`。
 
 硬约束：
@@ -553,10 +577,13 @@ order 0 与 1（实现上保留参考 id，但不再和 -100 抢同一序位）�
 - 参考插件 2.2.7 的第三方菜单/浮层主题隔离未移植。本插件目前只给自身
   最外层浮层挂主题类，嵌套菜单与第三方面板可能仍会继承到深色边框或
   被裁切；要做对需要按宿主弹窗层级逐层限定，属于独立改动。
-- 参考插件 2.4.0 的“可搜索、键盘友好的工作区选择器”**单独立项、暂不实施**：
-  它要求把当前宿主原生 `Menu`（`ui-primitives`，只接受 `items`/`footer`/
-  `children`，没有表头或过滤槽）换成自建 listbox，并自行实现输入过滤、方向键
-  移动与焦点回归；需要先确定是否接受这套自建无障碍层，故作为独立项目排期。
+- 参考插件 2.4.0 的“可搜索、键盘友好的工作区选择器”**单独立项、暂不实施**。
+  ~~前置条件：宿主原生 `Menu` 没有表头或过滤输入槽~~ —— 该前提在 0.3.0-rc.1
+  已不成立：`ui-primitives` 的 `Menu` 新增 `search`（`{ value, onChange, label,
+  clearLabel?, skipAutoFocusOnTouch? }`）与 `maxVisibleRows`，搜索框由宿主渲染，
+  过滤与键盘/焦点行为也由宿主承担。若要落地，只需把 `WorkspacePicker` 的
+  `items` 与 `search` 接上，不再需要自建 listbox 与无障碍层；仍待决定是否
+  在升级基线的同一轮里做，故继续挂在待办。
 - 同一版本里“无系统原生目录对话框的宿主隐藏新建/添加入口”的行为已对齐参考：
   新会话页工作区菜单不再提供服务端目录浏览的入口（`src/client/WorkspacePicker.tsx`
   的 `requireNativeDialog`）；侧栏「＋」与分区添加入口仍走内联目录流回退，
