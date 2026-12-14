@@ -4,7 +4,6 @@ import { ChevronDown, MoreHorizontal, MessageSquarePlus, Blocks, Plus } from 'lu
 import { useCallback, useEffect, useMemo, useRef, useState, type FC, type DragEvent as ReactDragEvent } from 'react'
 import { NS } from '../workspace-ui-locales.ts'
 import {
-  FIXED_PANEL_IDS,
   moveEntry,
   normalizeLayout,
   parseLayout,
@@ -390,7 +389,7 @@ export const SidebarNav: FC<SidebarNavProps> = ({ ctx, onLayoutChange, initialLa
       zone: 'pinned' | 'more',
       target: string,
     ) => {
-      if (!draggedId || FIXED_PANEL_IDS.includes(draggedId as never)) return
+      if (!draggedId) return
       const currentLayout = layoutRef.current
 
       // 1. 投放至“更多”触发器上 -> 收纳进更多分区末尾
@@ -440,10 +439,6 @@ export const SidebarNav: FC<SidebarNavProps> = ({ ctx, onLayoutChange, initialLa
   )
 
   const handleDragStart = useCallback((e: ReactDragEvent<HTMLElement>, id: string, label: string) => {
-    if (FIXED_PANEL_IDS.includes(id as never)) {
-      e.preventDefault()
-      return
-    }
     e.stopPropagation()
     try {
       e.dataTransfer.effectAllowed = 'move'
@@ -561,13 +556,7 @@ export const SidebarNav: FC<SidebarNavProps> = ({ ctx, onLayoutChange, initialLa
   // 7. 渲染数据划分
   const panelMap = useMemo(() => new Map(panels.map(p => [p.id, p])), [panels])
 
-  // 固定入口（始终置顶于常驻区首部）
-  const fixedPanels = useMemo(
-    () => FIXED_PANEL_IDS.map(id => panelMap.get(id)).filter((p): p is PanelItem => Boolean(p)),
-    [panelMap],
-  )
-
-  // 用户常驻入口
+  // 用户常驻入口（含 plugins：它已不再是宿主固定项，与其它入口同等可拖动）
   const userPinnedPanels = useMemo(
     () => layout.pinned.map(id => panelMap.get(id)).filter((p): p is PanelItem => Boolean(p)),
     [layout.pinned, panelMap],
@@ -653,47 +642,12 @@ export const SidebarNav: FC<SidebarNavProps> = ({ ctx, onLayoutChange, initialLa
       <div
         className="wui-sb-section wui-sb-pinned-section"
         data-zone="pinned"
+        data-empty={userPinnedPanels.length === 0 ? 'true' : undefined}
+        data-drop-active={draggingId ? 'true' : undefined}
         onDragOver={e => handleDragOverZone(e, 'pinned')}
         onDrop={e => handleDropZone(e, 'pinned')}
       >
-        {/* 固定项（不可拖动，但支持作为放置落点） */}
-        {fixedPanels.map(panel => {
-          const active = activePanelId === panel.id
-          const isPluginsOverAfter =
-            dragOver?.zone === 'pinned' &&
-            dragOver.target === '__end__' &&
-            userPinnedPanels.length === 0
-          return (
-            <button
-              type="button"
-              key={panel.id}
-              className={`wui-sb-row ${active ? 'wui-sb-row-active' : ''}`}
-              aria-label={panel.label}
-              title={t('sidebar.fixed', '始终常驻')}
-              aria-current={active ? 'page' : undefined}
-              data-wui-panel-id={panel.id}
-              data-drag-over={isPluginsOverAfter ? 'after' : undefined}
-              draggable={false}
-              onClick={() => handleSelectPanel(panel.id)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  handleSelectPanel(panel.id)
-                }
-              }}
-              onDragOver={e => handleDragOverRow(e, panel.id, 'pinned')}
-              onDragLeave={e => handleDragLeaveRow(e, panel.id)}
-              onDrop={e => handleDropRow(e, panel.id, 'pinned')}
-            >
-              <span className="wui-sb-glyph" aria-hidden="true">
-                <PanelIcon component={panel.component} active={active} />
-              </span>
-              <span className="wui-sb-title">{panel.label}</span>
-            </button>
-          )
-        })}
-
-        {/* 用户常驻项（支持原生拖拽） */}
+        {/* 用户常驻项（含 plugins，支持原生拖拽） */}
         {userPinnedPanels.map((panel, index) => {
           const active = activePanelId === panel.id
           const isDragging = draggingId === panel.id

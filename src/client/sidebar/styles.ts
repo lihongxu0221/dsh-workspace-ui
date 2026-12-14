@@ -66,6 +66,14 @@ export const SIDEBAR_CSS = `
   -webkit-app-region: no-drag !important;
 }
 
+/* 常驻区为空时，拖拽中仍要留出一个可见落点，否则入口被收进「更多」后拖不回来 */
+.wui-sb-pinned-section[data-empty='true'][data-drop-active='true'] {
+  min-height: 38px;
+  border-radius: var(--dsw-radius-md, 8px);
+  outline: 1px dashed var(--dsw-alias-border-secondary, rgba(128, 128, 128, 0.35));
+  outline-offset: -2px;
+}
+
 .wui-sb-row {
   appearance: none;
   -webkit-appearance: none;
