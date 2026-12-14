@@ -5,6 +5,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { WORKSPACE_UI_API_ENDPOINTS } from './business-api.ts'
 import { echoIdentities, isAssistantEcho } from './prediction-echo.ts'
+import { trimToWholeLines } from './prediction-lines.ts'
 
 export const name = 'composer-predictions'
 
@@ -409,7 +410,7 @@ async function predict(ctx: any, options: any, session: any, sessionId: string, 
   // outcome reports its own failure instead of looking like a missing stream.
   const failure = finishFailure(finish)
   if (failure !== undefined) return { items: [], reason: failure }
-  if (finish.kind === 'max-tokens') text = text.slice(0, text.lastIndexOf('\n') + 1)
+  if (finish.kind === 'max-tokens') text = trimToWholeLines(text)
 
   const cue = mode === 'continue' ? CONTINUE_CUE : NEXT_CUE
   const echoes = echoIdentities(recentAssistantTexts(session))

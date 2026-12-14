@@ -74,6 +74,7 @@ const NO_GHOST = { mode: 'next', items: [] as string[], index: 0, stream: '', ac
 
     const KEYCAP_STYLE = {
       flex: 'none',
+      fontFamily: 'inherit',
       fontSize: '11px',
       lineHeight: '16px',
       padding: '0 5px',
@@ -750,7 +751,7 @@ export function renderPredictionGhost(options: {
     h('span', { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true', style: { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' } }, ghost.active ? '' : (t('input.prediction.dismiss') || current)),
     h('div',
       {
-        style: { ...style, ...box },
+        style: { ...style, ...box, ...(showKeycap ? { paddingRight: '6px' } : null) },
         'aria-hidden': 'true',
         'data-composer-prediction': ghost.mode,
         title: current,
