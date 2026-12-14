@@ -16,7 +16,7 @@ declare function parseSseText(text: string): any[];
 /** Read one SSE body and hand every `data:` payload to the callback. */
 declare function consumeStream(body: any, signal: AbortSignal, onEvent: (ev: any) => void): Promise<boolean>;
 declare const PREDICTION_PLACEHOLDER_HIDE_CSS = "[data-composer-card]:has([data-composer-prediction]) [data-composer-placeholder]{visibility:hidden !important;}";
-export declare function ComposerPredictionOverlay(props: any): React.ReactElement<any, string | React.JSXElementConstructor<any>>;
+export declare function ComposerPredictionOverlay(props: any): React.ReactElement<unknown, string | React.JSXElementConstructor<any>>;
 export declare function renderPredictionGhost(options: {
     ghost: {
         mode: string;
