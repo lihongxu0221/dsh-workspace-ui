@@ -6,6 +6,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { WORKSPACE_UI_API_ENDPOINTS } from './business-api.ts'
 import { echoIdentities, isAssistantEcho } from './prediction-echo.ts'
 import { trimToWholeLines } from './prediction-lines.ts'
+import { predictionTokenBudget } from './prediction-budget.ts'
+import { isPredictableUserMessage, prioritizeQuestionAnswers } from './prediction-context.ts'
 
 export const name = 'composer-predictions'
 
@@ -376,6 +378,7 @@ async function predict(ctx: any, options: any, session: any, sessionId: string, 
     const callConfig: Record<string, any> = { ...baseConfig }
     if (targetEffort !== undefined) {
       callConfig.reasoningEffort = targetEffort
+      callConfig.maxTokens = predictionTokenBudget(options.maxOutputTokens, true)
     }
 
     let call: any
@@ -501,7 +504,13 @@ function buildPrompt(session: any, options: any, mode: string, draft: string) {
     const blocks = Array.isArray(message.content) ? message.content : []
 
     if (message.role === 'user' || message.role === 'assistant') {
-      const text = plainText(blocks)
+      // 运行时上下文、系统提示等内部消息由宿主以 user 角色写入，不是用户输入，
+      // 混入对话尾部会误导预测；问答卡片回复则需把 answers 排到 questions 前再截断。
+      if (message.role === 'user' && !isPredictableUserMessage(message.source)) continue
+      let text = plainText(blocks)
+      if (message.role === 'user' && message.source?.kind === 'user-question-reply') {
+        text = prioritizeQuestionAnswers(text)
+      }
       if (text !== '') {
         picked.push({ role: message.role, text: clip(text, 1_500) })
       }

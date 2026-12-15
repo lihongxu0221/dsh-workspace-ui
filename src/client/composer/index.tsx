@@ -50,19 +50,19 @@ export async function checkComposerEnabled(): Promise<boolean> {
  * 读取 Host 状态：子插件是否启用，以及站点级是否允许预测。
  * 网络/解析失败一律返回“全部关闭”，避免在宿主不可达时仍然悄悄花 token。
  */
-export async function fetchComposerStatus(): Promise<{ enabled: boolean; prediction: boolean }> {
+export async function fetchComposerStatus(): Promise<{ enabled: boolean; prediction: boolean; reachable: boolean }> {
   try {
     const response = await fetch(WORKSPACE_UI_API_ENDPOINTS.composer, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
     })
-    if (!response.ok) return { enabled: false, prediction: false }
+    if (!response.ok) return { enabled: false, prediction: false, reachable: false }
     const data = await response.json()
     const enabled = data?.enabled === true
     // prediction 代表站点级配置允许与否（cordis.patch.yml 的 config.prediction），与子插件 enabled 解耦
-    return { enabled, prediction: data?.prediction !== false }
+    return { enabled, prediction: data?.prediction !== false, reachable: true }
   } catch {
-    return { enabled: false, prediction: false }
+    return { enabled: false, prediction: false, reachable: false }
   }
 }
 
@@ -91,6 +91,30 @@ const COEXISTENCE_PROBE_INTERVAL_MS = 60_000
 export function observeComposerEnhancements(ctx: Context): () => void {
   let disposed = false
   let cleanActive: (() => void) | undefined
+
+  // 子插件停用或端点缺失（404）时退避轮询：15s → 30s → 60s 后停止，
+  // focus / 设置打开 / 页面重新可见时重置，避免无限刷 404。
+  const POLL_DELAYS = [15_000, 30_000, 60_000]
+  let pollFailures = 0
+  let pollTimer: ReturnType<typeof setTimeout> | undefined
+
+  const clearPollTimer = (): void => {
+    if (pollTimer !== undefined) {
+      clearTimeout(pollTimer)
+      pollTimer = undefined
+    }
+  }
+
+  const schedulePoll = (): void => {
+    if (disposed || pollTimer !== undefined) return
+    if (pollFailures >= POLL_DELAYS.length) return
+    const delay = POLL_DELAYS[pollFailures]
+    pollTimer = setTimeout(() => {
+      pollTimer = undefined
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      void sync().then(() => schedulePoll())
+    }, delay)
+  }
 
   // 共存探测：让位给已启用的 dsh-composer-predictions，避免重复请求与 Tab 键争用
   const probeCoexistence = createPredictionCoexistenceProbe(ctx)
@@ -211,6 +235,7 @@ export function observeComposerEnhancements(ctx: Context): () => void {
     if (disposed) return
     const status = await fetchComposerStatus()
     if (disposed) return
+    pollFailures = status.reachable ? 0 : Math.min(pollFailures + 1, POLL_DELAYS.length)
     // 同步子插件启用态：与主题卡片一致，未启用时设置面板整卡不渲染
     setSubPluginEnabled(status.enabled)
     // 站点级配置先行落地：用户开关只能在其为真时生效
@@ -225,15 +250,31 @@ export function observeComposerEnhancements(ctx: Context): () => void {
     }
   }
 
+  const syncNow = (): void => {
+    pollFailures = 0
+    clearPollTimer()
+    void sync().then(() => schedulePoll())
+  }
+
   // 首帧立即同步激活，确保输入框美化样式与能力零延迟常驻，不出现未美化闪烁
   cleanActive = activate()
-  void sync()
+  void sync().then(() => schedulePoll())
   void syncCoexistence(true)
 
   // 1. 窗口重新获得焦点时同步（共存探测同时强制刷新，插件启停后无需刷新页面）
-  const onFocus = () => { void sync(); void syncCoexistence(true) }
+  const onFocus = () => { syncNow(); void syncCoexistence(true) }
   if (typeof window !== 'undefined') {
     window.addEventListener('focus', onFocus)
+  }
+
+  const onVisibilityChange = (): void => {
+    if (disposed) return
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      syncNow()
+    }
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange)
   }
 
   // 2. 观察设置弹层的打开或关闭，第一时间响应子组件开关切换
@@ -245,7 +286,7 @@ export function observeComposerEnhancements(ctx: Context): () => void {
           for (const node of [...mutation.addedNodes, ...mutation.removedNodes]) {
             if (node instanceof HTMLElement) {
               if (node.getAttribute('data-shortcut-modal') === 'settings' || node.querySelector?.('[data-shortcut-modal="settings"]')) {
-                void sync()
+                syncNow()
                 // 打开设置卡片时强制复核共存态，避免 60 秒节流让提示滞后
                 void syncCoexistence(true)
                 return
@@ -258,20 +299,19 @@ export function observeComposerEnhancements(ctx: Context): () => void {
     observer.observe(document.body, { childList: true, subtree: true })
   }
 
-  // 3. 周期性轻量探活 (15 秒)，当窗口处于激活可见状态时静默同步状态
-  const pollTimer = setInterval(() => {
-    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-      void sync()
-    }
-  }, 15000)
+  // 3. 周期性轻量探活（退避，见 schedulePoll），窗口不可见时暂停
+  schedulePoll()
 
   return () => {
     disposed = true
     if (typeof window !== 'undefined') {
       window.removeEventListener('focus', onFocus)
     }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
     observer?.disconnect()
-    clearInterval(pollTimer)
+    clearPollTimer()
     cleanActive?.()
     cleanActive = undefined
   }

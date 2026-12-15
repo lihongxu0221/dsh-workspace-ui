@@ -1,0 +1,1 @@
+{"version":3,"file":"prediction-budget.js","sourceRoot":"","sources":["../../src/prediction-budget.ts"],"names":[],"mappings":"AAAA;;;;;GAKG;AACH,MAAM,CAAC,MAAM,2BAA2B,GAAG,KAAK,CAAA;AAEhD,MAAM,UAAU,qBAAqB,CAAC,UAAkB,EAAE,SAAkB;IAC1E,OAAO,SAAS,CAAC,CAAC,CAAC,IAAI,CAAC,GAAG,CAAC,UAAU,EAAE,2BAA2B,CAAC,CAAC,CAAC,CAAC,UAAU,CAAA;AACnF,CAAC"}

@@ -351,7 +351,29 @@ export function observeTheme(ctx: ClientContext): () => void {
     disposers.push(() => clearInterval(timer))
   }
 
-  let healTimer: ReturnType<typeof setInterval> | undefined
+  // 停用态自愈探测退避：3s → 10s → 30s → 60s，之后停止，避免端点 404 时无限刷请求。
+  const HEAL_DELAYS = [3_000, 10_000, 30_000, 60_000]
+  let healTimer: ReturnType<typeof setTimeout> | undefined
+  let healAttempt = 0
+
+  const clearHealTimer = (): void => {
+    if (healTimer !== undefined) {
+      clearTimeout(healTimer)
+      healTimer = undefined
+    }
+  }
+
+  const scheduleHeal = (): void => {
+    if (disposed || healTimer !== undefined) return
+    if (healAttempt >= HEAL_DELAYS.length) return
+    const delay = HEAL_DELAYS[healAttempt]
+    healAttempt += 1
+    healTimer = setTimeout(() => {
+      healTimer = undefined
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      void checkAndSync()
+    }, delay)
+  }
 
   // 探活检查与自愈同步机制：
   // 1. 当服务端显式停用或端点未就绪时，fail-closed 回退官方原生，并彻底清除 190 个自定义 Token；
@@ -377,24 +399,16 @@ export function observeTheme(ctx: ClientContext): () => void {
         hasAppliedCustomTheme = false
       }
 
-      // 优先启动快速自愈探测（3 秒），网络恢复或端点挂载后自动恢复
-      if (!healTimer) {
-        healTimer = setInterval(() => {
-          if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-            void checkAndSync()
-          }
-        }, 3000)
-      }
+      // 退避探测：网络恢复或端点挂载后自动恢复；focus/可见时重置档位
+      scheduleHeal()
 
       // 严禁在此处调用 setTheme('system')！
       // 宿主 setTheme 会经 settings 作用域写入持久化存储，绝不能在停用态静默篡改用户的全局偏好设置。
       return
     }
 
-    if (healTimer) {
-      clearInterval(healTimer)
-      healTimer = undefined
-    }
+    healAttempt = 0
+    clearHealTimer()
     // 翻转启用标记并广播，由 subscribeThemeSettings 自动触发状态恢复与 UI 重渲染
     setThemeSubPluginEnabled(true)
     applyCurrentState(true)
@@ -402,15 +416,33 @@ export function observeTheme(ctx: ClientContext): () => void {
 
   globalCheckAndSync = checkAndSync
 
+  const syncNow = (): void => {
+    healAttempt = 0
+    clearHealTimer()
+    void checkAndSync()
+  }
+
   // 窗口重获焦点时即时同步状态（响应用户在插件管理中实时切开关）
   const onFocus = (): void => {
     if (!disposed) {
-      void checkAndSync()
+      syncNow()
     }
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('focus', onFocus)
     disposers.push(() => window.removeEventListener('focus', onFocus))
+  }
+
+  // 标签页重新可见时重置退避档位并立即同步
+  const onVisibilityChange = (): void => {
+    if (disposed) return
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      syncNow()
+    }
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    disposers.push(() => document.removeEventListener('visibilitychange', onVisibilityChange))
   }
 
   // 监听设置面板内的开关交互（响应用户在插件管理列表或设置弹窗中实时切开关）
@@ -422,7 +454,7 @@ export function observeTheme(ctx: ClientContext): () => void {
       if (target?.closest?.('[data-plugin-rows], [data-plugin-row], [data-shortcut-modal="settings"], [role="switch"]')) {
         if (clickTimer) clearTimeout(clickTimer)
         clickTimer = setTimeout(() => {
-          if (!disposed) void checkAndSync()
+          if (!disposed) syncNow()
         }, 150)
       }
     }
@@ -451,7 +483,7 @@ export function observeTheme(ctx: ClientContext): () => void {
       if (touchesSettings) {
         if (settingsObserverTimer) clearTimeout(settingsObserverTimer)
         settingsObserverTimer = setTimeout(() => {
-          if (!disposed) void checkAndSync()
+          if (!disposed) syncNow()
         }, 150)
       }
     })
@@ -486,7 +518,7 @@ export function observeTheme(ctx: ClientContext): () => void {
   return () => {
     disposed = true
     if (globalCheckAndSync === checkAndSync) globalCheckAndSync = undefined
-    if (healTimer) clearInterval(healTimer)
+    clearHealTimer()
     unsubscribe()
     offThemeChange?.()
     disposeGlassMode()

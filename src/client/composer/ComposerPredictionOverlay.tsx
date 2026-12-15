@@ -41,7 +41,7 @@ const NO_GHOST = { mode: 'next', items: [] as string[], index: 0, stream: '', ac
       fontSize: 'inherit',
       lineHeight: 'inherit',
       color: 'var(--dsw-alias-label-caption)',
-      background: 'var(--dsw-specific-input-major)',
+      background: 'transparent',
       overflow: 'hidden',
       whiteSpace: 'nowrap',
       pointerEvents: 'none',
@@ -751,7 +751,7 @@ export function renderPredictionGhost(options: {
     h('span', { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true', style: { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' } }, ghost.active ? '' : (t('input.prediction.dismiss') || current)),
     h('div',
       {
-        style: { ...style, ...box, ...(showKeycap ? { paddingRight: '6px' } : null) },
+        style: { ...style, ...box, ...(showKeycap ? { paddingLeft: '6px', paddingRight: '6px' } : null) },
         'aria-hidden': 'true',
         'data-composer-prediction': ghost.mode,
         title: current,

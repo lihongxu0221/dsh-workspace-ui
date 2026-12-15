@@ -9,6 +9,7 @@ export declare function checkComposerEnabled(): Promise<boolean>;
 export declare function fetchComposerStatus(): Promise<{
     enabled: boolean;
     prediction: boolean;
+    reachable: boolean;
 }>;
 export declare function observeComposerEnhancements(ctx: Context): () => void;
 //# sourceMappingURL=index.d.ts.map
