@@ -8,7 +8,7 @@
 ## 0. 基线与约束
 
 参考仓库：https://github.com/MichengAI/dsh-codex-ui，审计时 main 为
-`29c8e573`，版本 2.4.21（首次并入基线为 `828a096` / 2.2.5）。
+`a2362165`，版本 2.4.23（首次并入基线为 `828a096` / 2.2.5）。
 
 已同步的参考版本（逐日增量）：
 
@@ -77,6 +77,17 @@
     会把宿主 `[data-phase]` 根内任意嵌套的 `header`（工具块、卡片）也染成
     浮动胶囊；已收窄为直接子级 `[data-phase] > header`
     （`src/client/theme/glass-css.gen.ts`）。
+
+- 2.4.22 → 2.4.23（新功能：自动会话标题只作用于主会话与 rewind 会话）：
+  - 已移植：`src/session-title.ts` 的 `shouldSkipAutoTitle` 改为——自动化会话
+    前缀与 IM 前缀一律跳过；`origin === 'rewind'` 不跳过（即使带
+    `parentSession`）；其余任何已声明 origin（`subagent` / `side`）跳过；无
+    origin 的会话仍按 `header.parentSession` 判断是否子会话。宿主
+    `SessionOrigin` 取值为 `'subagent' | 'side' | 'rewind'`
+    （`packages/core/session/src/types.ts:154`）。新增
+    `tests/session-title.test.mjs`（5 例）。
+  - 未移植（仅兼容性声明与支持矩阵文档）：2.4.23 的「verified compatibility
+    with DSH 0.3.0-rc.3」为纯文档，无代码变更。
 
 宿主依赖基线：`devDependencies` 的 37 个 `@deepseek-ai/dsh-*` 已从
 0.2.2-rc.5 升到 **0.3.0-rc.2**（`@deepseek-ai/cordis` 同步从 `^4.1.0` 升到

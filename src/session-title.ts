@@ -245,8 +245,10 @@ export function assembleSessionTitle(type: string, theme: string, locale?: Sessi
 
 export function shouldSkipAutoTitle(session: SessionTitleTarget): boolean {
   const origin = session.origin ?? session.header?.origin
-  return session.id.startsWith(AUTOMATION_SESSION_PREFIX)
-    || session.id.startsWith(CHANNEL_SESSION_PREFIX)
-    || origin === 'subagent'
-    || (session.header?.parentSession !== undefined && session.header.parentSession !== '')
+  if (session.id.startsWith(AUTOMATION_SESSION_PREFIX) || session.id.startsWith(CHANNEL_SESSION_PREFIX)) return true
+  // Only primary and rewind conversations get an automatic title; rewind children keep one
+  // even though they carry a parent session (2.4.23).
+  if (origin === 'rewind') return false
+  if (origin !== undefined) return true
+  return session.header?.parentSession !== undefined && session.header.parentSession !== ''
 }

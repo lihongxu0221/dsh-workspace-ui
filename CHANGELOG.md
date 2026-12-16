@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Scope automatic session titles to primary and rewind conversations
+  (`src/session-title.ts`; synced from `@michengai/dsh-codex-ui` 2.4.23).
+  `shouldSkipAutoTitle` now skips every session that declares an origin other
+  than `rewind` (`side`, `subagent`) and keeps skipping child sessions without
+  an origin, while a rewind conversation is titled even though it carries a
+  parent session.
+
 - Search the workspace picker (`src/client/workspace-picker-search.ts`,
   `WorkspacePicker.tsx`; synced from `@michengai/dsh-codex-ui` 2.4.0). The
   picker now passes the host `Menu` its `search` and `maxVisibleRows` props

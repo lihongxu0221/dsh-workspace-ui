@@ -134,7 +134,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test tests/hover-card.test.mjs tests/session-folders.test.mjs tests/folder-transition.test.mjs tests/node-half.test.mjs tests/sections.test.mjs tests/sidebar.test.mjs tests/workspace-labels.test.mjs tests/workspace-picker-search.test.mjs tests/prediction-echo.test.mjs tests/prediction-lines.test.mjs tests/prediction-budget.test.mjs tests/prediction-context.test.mjs tests/prediction-coexistence.test.mjs tests/workspace-context-menu.test.mjs tests/sidebar-layout.test.mjs tests/sidebar-session-action.test.mjs",
+    "test": "tsc -p tsconfig.json && node --test tests/hover-card.test.mjs tests/session-folders.test.mjs tests/folder-transition.test.mjs tests/node-half.test.mjs tests/sections.test.mjs tests/sidebar.test.mjs tests/workspace-labels.test.mjs tests/workspace-picker-search.test.mjs tests/prediction-echo.test.mjs tests/prediction-lines.test.mjs tests/prediction-budget.test.mjs tests/prediction-context.test.mjs tests/prediction-coexistence.test.mjs tests/workspace-context-menu.test.mjs tests/sidebar-layout.test.mjs tests/sidebar-session-action.test.mjs tests/session-title.test.mjs",
     "build": "tsc -p tsconfig.json && node scripts/bundle-node.mjs",
     "contract-check": "node scripts/contract-check.mjs"
   },
