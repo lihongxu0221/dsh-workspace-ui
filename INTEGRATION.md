@@ -8,7 +8,7 @@
 ## 0. 基线与约束
 
 参考仓库：https://github.com/MichengAI/dsh-codex-ui，审计时 main 为
-`2fee0c58`，版本 2.4.20（首次并入基线为 `828a096` / 2.2.5）。
+`29c8e573`，版本 2.4.21（首次并入基线为 `828a096` / 2.2.5）。
 
 已同步的参考版本（逐日增量）：
 
@@ -36,10 +36,11 @@
     `src/session-title.ts` 的 `shouldSkipAutoTitle`）、2.4.12 设置玻璃只作用于
     设置、切换会话释放 observer、2.4.13 新会话选择器文字回转、2.4.16 侧栏
     抽屉误拾设置玻璃的**方向**（但选择器过宽，见第 7 节）。
-  - 未移植：2.4.8 新会话行保留第三方 `sidebar.session.action` 按钮（本插件
-    自绘新会话行，接入需并排布局与拖拽钉住透传，属中等改动）、2.4.14 预测
-    提示词的内部上下文过滤与问答 `answers` 重排、2.4.16 macOS 玻璃底色与
-    第三方页面抽屉污染、2.4.17 本地化 README 与 THIRD-PARTY-NOTICES。
+  - 已补齐（后续轮次）：2.4.14 预测提示词的内部上下文过滤与问答
+    `answers` 重排（`src/prediction-context.ts`）、2.4.8 新会话行保留
+    第三方 `sidebar.session.action` 按钮（见下一条 2.4.21 → 2.4.22）。
+  - 未移植：2.4.16 macOS 玻璃底色与第三方页面抽屉污染、2.4.17 本地化
+    README 与 THIRD-PARTY-NOTICES。
 
 - 2.4.17 → 2.4.20（2.4.18 为纯文档，2.4.19 为发布整理）：
   - 已移植（2.4.20「侧栏 Plugins 可重排」）：`plugins` 不再是宿主固定项，
@@ -62,11 +63,26 @@
     写入 `data-dcu-width-handle` 而 CSS 与清理逻辑查 `data-wui-width-handle`，
     导致手柄从未显示（`src/client/composer/composer-width.ts`）。
 
+- 2.4.21 → 2.4.22（2.4.22 仅「Verified compatibility with DSH 0.3.0-rc.2」+
+  文档整理，源码未变）：
+  - 已移植（2.4.22 #116）：新会话行原位接管宿主的 `sidebar.session.action`
+    HOC 槽，并在自绘的「新会话」按钮旁保留第三方插件注册的按钮。挂载时用
+    `ctx.slots.inject` 声明并注册该槽（`src/client/sidebar/session-action.tsx`），
+    只想让出按钮而宿主未声明该槽时回退到自绘按钮，挂载定位改为「栈后」，
+    槽位寄存状态由 `src/client/sidebar/session-action-host.ts` 广播给
+    `SidebarNav.tsx`，避免重复渲染两枚「新会话」。宿主模板只接受 `wide`，
+    所以未接管时的按钮文案由层自己解析，不依赖宿主注入的翻译函数。
+  - 同时修掉本插件自身的既有缺陷（非参考条目）：玻璃浮动的会话头规则
+    `[data-phase] header:not([class*=headerBlank])` 用裸 `header` 后代选择器，
+    会把宿主 `[data-phase]` 根内任意嵌套的 `header`（工具块、卡片）也染成
+    浮动胶囊；已收窄为直接子级 `[data-phase] > header`
+    （`src/client/theme/glass-css.gen.ts`）。
+
 宿主依赖基线：`devDependencies` 的 37 个 `@deepseek-ai/dsh-*` 已从
-0.2.2-rc.5 升到 **0.3.0-rc.1**（`@deepseek-ai/cordis` 同步从 `^4.1.0` 升到
-`^4.2.0`，React 从 18.3 升到 19.3.1），并按 rc.1 重建 `pnpm-lock.yaml` 与
-`lib/` 产物；contract-check 对 rc.1 全 PASS，类型与单测全绿。0.3.0-rc.1 的
-三处破坏面已一并适配：
+0.2.2-rc.5 升到 **0.3.0-rc.2**（`@deepseek-ai/cordis` 同步从 `^4.1.0` 升到
+`^4.2.0`，React 从 18.3 升到 19.3.1），并按 rc.2 重建 `pnpm-lock.yaml` 与
+`lib/` 产物；contract-check 对 rc.2 全 PASS（37 peers / 145 具名导入 /
+18 inject，missing 全 0），类型与单测全绿。rc.1 的三处破坏面已一并适配：
 
 - `useSessionStatus` 离开 `sidebar.workspaces` 的注入面，改为
   `@deepseek-ai/dsh-client-ui-session-status/client` 提供的 root standard
@@ -589,7 +605,7 @@ order 0 与 1（实现上保留参考 id，但不再和 -100 抢同一序位）�
   最外层浮层挂主题类，嵌套菜单与第三方面板可能仍会继承到深色边框或
   被裁切；要做对需要按宿主弹窗层级逐层限定，属于独立改动。
 - 参考插件 2.4.0 的“可搜索、键盘友好的工作区选择器”**单独立项、暂不实施**。
-  ~~前置条件：宿主原生 `Menu` 没有表头或过滤输入槽~~ —— 该前提在 0.3.0-rc.1
+  ~~前置条件：宿主原生 `Menu` 没有表头或过滤输入槽~~ —— 该前提在 0.3.0 起
   已不成立：`ui-primitives` 的 `Menu` 新增 `search`（`{ value, onChange, label,
   clearLabel?, skipAutoFocusOnTouch? }`）与 `maxVisibleRows`，搜索框由宿主渲染，
   过滤与键盘/焦点行为也由宿主承担。若要落地，只需把 `WorkspacePicker` 的

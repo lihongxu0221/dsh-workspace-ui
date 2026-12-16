@@ -15,11 +15,67 @@ export const SIDEBAR_ACTIVE_ATTR = 'data-wui-sidebar-active'
 export const SIDEBAR_COLLAPSED_ATTR = 'data-wui-sidebar-collapsed'
 
 export const SIDEBAR_CSS = `
-/* 仅在展开态隐藏宿主原生 newSession/newSessionRow 和 panelList；折叠收缩态 100% 对齐宿主官方 56px 原生导轨 */
-[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]):not([data-sidebar-collapsed="true"]) [class*="newSessionRow"],
-[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]):not([data-sidebar-collapsed="true"]) button[class*="newSession"],
+/* 仅在展开态隐藏宿主原生 panelList；仅当自研导航实际绘制了降级新会话行时才隐藏原生 newSession/newSessionRow，
+   保证 sidebar.session.action HOC 原位接管态与未声明槽位的透传态都保留原生行；折叠收缩态 100% 对齐宿主官方 56px 原生导轨 */
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]):not([data-sidebar-collapsed="true"]):has(.wui-sb-root .wui-sb-new-session-row) [class*="newSessionRow"],
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]):not([data-sidebar-collapsed="true"]):has(.wui-sb-root .wui-sb-new-session-row) button[class*="newSession"],
 [${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]):not([data-sidebar-collapsed="true"]) nav[class*="panelList"] {
   display: none !important;
+}
+
+/* sidebar.session.action HOC 原位接管 newSessionRow 时，对齐自研导航的行距与扁平胶囊外观 */
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]) [class*="newSessionRow"]:has(.wui-sb-new-session-row) {
+  margin-left: 2px;
+  margin-right: 2px;
+  margin-bottom: 2px;
+  gap: 4px;
+}
+
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]) [class*="newSessionRow"] .wui-sb-new-session-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  margin: 1px 0;
+}
+
+.wui-sb-new-session-row[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* 统一同行第三方扩展按钮（如会话导入）为 36px 扁平悬停胶囊风格 */
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]) [class*="newSessionRow"]:has(.wui-sb-new-session-row) button:not(.wui-sb-new-session-row):not([class*="newSession"]),
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]) [class*="newSessionRow"]:has(.wui-sb-new-session-row) [role="button"]:not(.wui-sb-new-session-row):not([class*="newSession"]) {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  width: auto;
+  min-width: 36px;
+  padding: 0 9px;
+  margin: 1px 0;
+  border: none;
+  border-radius: var(--dsw-radius-md, 8px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--dsw-alias-label-secondary, var(--dsw-alias-label-primary, inherit));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]) [class*="newSessionRow"]:has(.wui-sb-new-session-row) button:not(.wui-sb-new-session-row):not([class*="newSession"]):hover,
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]) [class*="newSessionRow"]:has(.wui-sb-new-session-row) [role="button"]:not(.wui-sb-new-session-row):not([class*="newSession"]):hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.08));
+  color: var(--dsw-alias-label-primary, inherit);
+}
+
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]) [class*="newSessionRow"]:has(.wui-sb-new-session-row) button:not(.wui-sb-new-session-row):not([class*="newSession"]):focus-visible,
+[${SIDEBAR_ACTIVE_ATTR}]:not([${SIDEBAR_COLLAPSED_ATTR}="true"]):not([class*="collapsed"]) [class*="newSessionRow"]:has(.wui-sb-new-session-row) [role="button"]:not(.wui-sb-new-session-row):not([class*="newSession"]):focus-visible {
+  outline: 1.5px solid var(--dsw-alias-brand-primary, #4176e6);
+  outline-offset: -1px;
 }
 
 /* The full replacement owns panel navigation; hide the optional compact strip

@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Keep third-party `sidebar.session.action` buttons beside the new-session row
+  (`src/client/sidebar/session-action.tsx`, `NewSessionButton.tsx`,
+  `session-action-host.ts`; synced from `@michengai/dsh-codex-ui` 2.4.22 #116).
+  The sidebar now declares and registers the host's `sidebar.session.action`
+  HOC slot, so buttons registered by other plugins render in the same row as
+  this plugin's new-session button instead of being hidden with the native row.
+  When the slot is not declared the sidebar falls back to its own button, and
+  the newer "mounted after the native row" anchor keeps the navigation below
+  the new-session row. The slot's host-owned template only passes `wide`, so
+  the layer resolves its own label instead of relying on an injected `t`.
+
+- Narrow the floating-glass conversation header rule from
+  `[data-phase] header:not([class*=headerBlank])` to a direct-child selector
+  (`src/client/theme/glass-css.gen.ts`). Any nested `header` inside a tool
+  block or card was picking up the floating capsule styling.
+
+- Upgrade the DSH client generation pinned in `devDependencies` from
+  `0.3.0-rc.1` to `0.3.0-rc.2` and regenerate `pnpm-lock.yaml`; rebuild
+  `lib/types` and `lib/index.js`. No source change from the upgrade;
+  `contract-check` passes against rc.2 (37 peers, 115 files / 145 named
+  imports, 18 client-inject ids, 0 missing) and the suite is 150/150.
+
 - Sync `@michengai/dsh-codex-ui` 2.4.21 (#133): the `Tab` keycap in inline
   prediction hints now uses the host UI font instead of the browser's monospace
   `<kbd>` default, and empty-composer hints reserve symmetric right-side spacing

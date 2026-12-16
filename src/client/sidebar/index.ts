@@ -5,6 +5,9 @@ import { WORKSPACE_UI_API_ENDPOINTS } from '../../business-api.ts'
 import { SidebarNav } from './SidebarNav.tsx'
 import { readSidebarCollapse } from './collapsed.ts'
 import { injectSidebarStyles, SIDEBAR_ACTIVE_ATTR, SIDEBAR_COLLAPSED_ATTR } from './styles.ts'
+import { createSessionActionLayer } from './session-action.tsx'
+import { isSessionActionHosted, setSessionActionHosted } from './session-action-host.ts'
+import { NS } from '../workspace-ui-locales.ts'
 
 export * from './layout.ts'
 export * from './SidebarNav.tsx'
@@ -50,6 +53,7 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
   let currentSidebarRoot: HTMLElement | null = null
   let rafPending = false
   let isEnabled = false
+  let unsubSessionAction: (() => void) | null = null
 
   const syncCollapsedMarker = (root = currentSidebarRoot): void => {
     if (!root) return
@@ -75,6 +79,9 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
   }
 
   const teardownMount = (): void => {
+    unsubSessionAction?.()
+    unsubSessionAction = null
+    setSessionActionHosted(false)
     collapsedObserver?.disconnect()
     collapsedObserver = null
     if (currentContainer) {
@@ -97,8 +104,31 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
   const tryMount = (): void => {
     if (disposed || !isEnabled || typeof document === 'undefined') return
 
-    // 已经挂载且仍在 DOM 树中，快速跳过，不触发任何重绘
-    if (currentContainer && document.contains(currentContainer)) return
+    const wantAfter = isSessionActionHosted()
+
+    // 已经挂载且仍在 DOM 树中：仅在 HOC 接管状态变化时调整挂载位置，不触发重绘
+    if (currentContainer && document.contains(currentContainer)) {
+      if (currentSidebarRoot && currentContainer.parentElement === currentSidebarRoot) {
+        const nativeNewSession = currentSidebarRoot.querySelector(
+          'button[class*="newSession"], [class*="newSessionRow"]',
+        ) as HTMLElement | null
+        let anchor: HTMLElement | null = nativeNewSession
+        while (anchor && anchor.parentElement && anchor.parentElement !== currentSidebarRoot) {
+          anchor = anchor.parentElement
+        }
+        if (!anchor || anchor.parentElement !== currentSidebarRoot) {
+          anchor = currentSidebarRoot.firstElementChild as HTMLElement | null
+        }
+        if (anchor && anchor !== currentContainer) {
+          if (wantAfter && anchor.nextElementSibling !== currentContainer) {
+            currentSidebarRoot.insertBefore(currentContainer, anchor.nextSibling)
+          } else if (!wantAfter && currentContainer.nextElementSibling !== anchor) {
+            currentSidebarRoot.insertBefore(currentContainer, anchor)
+          }
+        }
+      }
+      return
+    }
 
     // 如果之前挂载过但容器脱离了 DOM，必须先彻底释放旧 React 树与订阅，防止泄漏
     if (currentContainer) {
@@ -141,7 +171,8 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
     container.setAttribute('data-wui-managed', 'true')
 
     try {
-      sidebarRoot.insertBefore(container, mountAnchor)
+      if (wantAfter && mountAnchor) sidebarRoot.insertBefore(container, mountAnchor.nextSibling)
+      else sidebarRoot.insertBefore(container, mountAnchor)
       currentContainer = container
 
       // 渲染独立 React 树 (React 19：createRoot 代替已移除的 render)
@@ -153,6 +184,7 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
       currentSidebarRoot = sidebarRoot
       syncCollapsedMarker()
       observeCollapsed(sidebarRoot)
+      registerSessionAction()
     } catch {
       // 容错保障：挂载或渲染失败时彻底清理，绝不隐藏宿主原生入口
       try {
@@ -165,6 +197,42 @@ export function observeSidebarNav(ctx: ClientContext): () => void {
       currentContainer = null
       sidebarRoot.removeAttribute(SIDEBAR_ACTIVE_ATTR)
       currentSidebarRoot = null
+    }
+  }
+
+  const registerSessionAction = (): void => {
+    if (disposed || unsubSessionAction) return
+    if (!ctx.slots || typeof ctx.slots.inject !== 'function' || typeof ctx.slots.register !== 'function') {
+      setSessionActionHosted(false)
+      return
+    }
+    try {
+      const layer = createSessionActionLayer(ctx)
+      unsubSessionAction = ctx.slots.inject('sidebar.session.action', () => {
+        try {
+          const unregister = (ctx.slots.register as any)(
+            { name: 'sidebar.session.action', id: 'workspace-ui', order: Number.MAX_SAFE_INTEGER, locale: NS },
+            layer,
+          )
+          setSessionActionHosted(true)
+          scheduleCheck()
+          return () => {
+            try {
+              unregister?.()
+            } catch {
+              // ignore unregister failures
+            }
+            setSessionActionHosted(false)
+            scheduleCheck()
+          }
+        } catch {
+          setSessionActionHosted(false)
+          scheduleCheck()
+          return () => {}
+        }
+      })
+    } catch {
+      setSessionActionHosted(false)
     }
   }
 

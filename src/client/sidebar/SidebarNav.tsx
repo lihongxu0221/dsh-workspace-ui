@@ -1,8 +1,10 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
-import { ChevronDown, MoreHorizontal, MessageSquarePlus, Blocks, Plus } from 'lucide-react'
+import { ChevronDown, MoreHorizontal, Blocks, Plus } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FC, type DragEvent as ReactDragEvent } from 'react'
 import { NS } from '../workspace-ui-locales.ts'
+import { NewSessionButton, useStartSession } from './NewSessionButton.tsx'
+import { isSessionActionHosted, subscribeSessionActionHosted } from './session-action-host.ts'
 import {
   moveEntry,
   normalizeLayout,
@@ -14,53 +16,6 @@ import {
 
 const IconBrowse = ((primitives as Record<string, unknown>).IconPluginPinwheelOutlineRegular as FC<{ size?: number }>) ?? Blocks
 const IconCreate = ((primitives as Record<string, unknown>).IconPlusOutlineRegular as FC<{ size?: number }>) ?? Plus
-const IconNewChat =
-  ((primitives as Record<string, unknown>).IconNewChatOutlineMedium as FC<{ size?: number }>) ??
-  ((primitives as Record<string, unknown>).IconNewChatOutlineRegular as FC<{ size?: number }>) ??
-  MessageSquarePlus
-
-const Tooltip = (primitives as Record<string, unknown>).Tooltip as
-  | FC<{
-      label: string
-      shortcutKeys?: string[]
-      side?: 'right' | 'top' | 'bottom' | 'left'
-      delayMs?: number
-      disabled?: boolean
-      children: React.ReactElement
-    }>
-  | undefined
-
-const ShortcutKeys = (primitives as Record<string, unknown>).ShortcutKeys as
-  | FC<{
-      keys: string[]
-      variant?: 'plain' | 'solid'
-    }>
-  | undefined
-
-function getNewSessionShortcut(): { aria?: string; keys?: string[] } {
-  if (typeof document === 'undefined') return {}
-  const btn = document.querySelector('button[class*="newSession"]')
-  const aria = btn?.getAttribute('aria-keyshortcuts') || undefined
-  if (!aria) {
-    const isMac =
-      typeof navigator !== 'undefined' &&
-      /Mac|iPhone|iPod|iPad/i.test(navigator.platform || navigator.userAgent)
-    return isMac
-      ? { aria: '⌥⌘N', keys: ['⌥', '⌘', 'N'] }
-      : { aria: 'Ctrl+Alt+N', keys: ['Ctrl', 'Alt', 'N'] }
-  }
-  const keys = aria
-    .split('+')
-    .map(k => {
-      const lower = k.trim().toLowerCase()
-      if (lower === 'control') return 'Ctrl'
-      if (lower === 'alt') return 'Alt'
-      if (lower === 'shift') return 'Shift'
-      if (lower === 'meta' || lower === 'command') return '⌘'
-      return k.trim()
-    })
-  return { aria, keys }
-}
 
 function resolveSlotLabel(label: unknown): string | undefined {
   if (typeof label === 'function') {
@@ -286,29 +241,17 @@ export const SidebarNav: FC<SidebarNavProps> = ({ ctx, onLayoutChange, initialLa
   // 4. 更多手风琴状态
   const [moreOpen, setMoreOpen] = useState(false)
 
-  // 5. 新建会话 Pending 锁
-  const [startingSession, setStartingSession] = useState(false)
+  // 5. 新建会话 Pending 锁（与宿主 sidebar.session.action HOC 共用同一实现）
+  const { startSession: handleStartSession } = useStartSession(ctx)
 
-  const handleStartSession = useCallback(async () => {
-    if (startingSession) return
-    setStartingSession(true)
-    try {
-      const uiWorkspace = (ctx.get?.('uiWorkspace') ?? (ctx as unknown as { uiWorkspace?: unknown })?.uiWorkspace) as {
-        startSession?: () => Promise<void> | void
-      }
-      if (typeof uiWorkspace?.startSession === 'function') {
-        await Promise.resolve(uiWorkspace.startSession())
-      } else {
-        // 回退触发原生隐藏按钮
-        const nativeNewSession = document.querySelector('button[class*="newSession"]') as HTMLButtonElement | null
-        nativeNewSession?.click()
-      }
-    } catch (err) {
-      console.warn('startSession failed:', err)
-    } finally {
-      setStartingSession(false)
-    }
-  }, [ctx, startingSession])
+  // 宿主声明 sidebar.session.action HOC 时，新会话按钮由 HOC 原位渲染，导航不再重复绘制
+  const [sessionActionHosted, setSessionActionHostedState] = useState(() => isSessionActionHosted())
+  useEffect(() => {
+    const sync = () => setSessionActionHostedState(isSessionActionHosted())
+    const unsubscribe = subscribeSessionActionHosted(sync)
+    sync()
+    return unsubscribe
+  }, [])
 
   const handleSelectPanel = useCallback(
     (id: string) => {
@@ -568,39 +511,10 @@ export const SidebarNav: FC<SidebarNavProps> = ({ ctx, onLayoutChange, initialLa
     [layout.more, panelMap],
   )
 
-  const newSessionShortcut = useMemo(() => getNewSessionShortcut(), [])
-
-  const newSessionButton = (
-    <button
-      type="button"
-      className="wui-sb-row wui-sb-new-session-row"
-      aria-label={t('sidebar.newSession', '新会话')}
-      aria-keyshortcuts={newSessionShortcut.aria}
-      aria-disabled={startingSession}
-      onClick={handleStartSession}
-      onKeyDown={e => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          handleStartSession()
-        }
-      }}
-    >
-      <span className="wui-sb-glyph" aria-hidden="true">
-        <IconNewChat size={16} />
-      </span>
-      <span className="wui-sb-title">{t('sidebar.newSession', '新会话')}</span>
-      {ShortcutKeys && newSessionShortcut.keys && newSessionShortcut.keys.length > 0 && (
-        <span className="wui-sb-shortcut" aria-hidden="true">
-          <ShortcutKeys keys={newSessionShortcut.keys} />
-        </span>
-      )}
-    </button>
-  )
-
   return (
     <nav className="wui-sb-root" data-wui-sb-root="true">
       {/* 新会话普通行（支持作为置顶放置落点） */}
-      <div
+      {!sessionActionHosted && <div
         className="wui-sb-section wui-sb-new-session-section"
         onDragOver={e => {
           const currentDragged = isDraggingRef.current ?? draggingId
@@ -624,19 +538,8 @@ export const SidebarNav: FC<SidebarNavProps> = ({ ctx, onLayoutChange, initialLa
           handleDragEnd()
         }}
       >
-        {Tooltip ? (
-          <Tooltip
-            label={t('sidebar.newSession', '新会话')}
-            shortcutKeys={newSessionShortcut.keys}
-            delayMs={500}
-            side="right"
-          >
-            {newSessionButton}
-          </Tooltip>
-        ) : (
-          newSessionButton
-        )}
-      </div>
+        <NewSessionButton ctx={ctx} label={t('sidebar.newSession', '新会话')} />
+      </div>}
 
       {/* 常驻入口区 */}
       <div
