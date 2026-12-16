@@ -84,7 +84,7 @@ export const GLASS_EXTRA_CSS = `
    这正是「还是透」的真因：兜底模糊一直在，只是被 mask 变成惰性。
    因此顶部遮挡改为与对标插件一致的做法：不给滚动容器加遮罩，只把顶栏自己的磨砂设为下限值，
    让从顶栏背后穿过的正文被磨砂化开。 */
-[data-dsh-glass-float] [data-phase] header:not([class*="headerBlank"]) {
+[data-dsh-glass-float] [data-phase] > header:not([class*="headerBlank"]) {
   backdrop-filter: blur(max(var(--dsh-glass-blur, 12px), 12px)) !important;
   -webkit-backdrop-filter: blur(max(var(--dsh-glass-blur, 12px), 12px)) !important;
 }

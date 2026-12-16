@@ -15,8 +15,9 @@
 
 - Narrow the floating-glass conversation header rule from
   `[data-phase] header:not([class*=headerBlank])` to a direct-child selector
-  (`src/client/theme/glass-css.gen.ts`). Any nested `header` inside a tool
-  block or card was picking up the floating capsule styling.
+  (`src/client/theme/glass-css.gen.ts` and the backdrop blur in
+  `src/client/theme/glass.ts`). Any nested `header` inside a tool block or
+  card was picking up the floating capsule styling.
 
 - Upgrade the DSH client generation pinned in `devDependencies` from
   `0.3.0-rc.1` to `0.3.0-rc.2` and regenerate `pnpm-lock.yaml`; rebuild
