@@ -46,6 +46,9 @@ export declare const zh: {
     'search.hasMore': string;
     'menu.addWorkspace': string;
     'picker.loading': string;
+    'picker.search': string;
+    'picker.search.clear': string;
+    'picker.search.empty': string;
     'conflict.named': string;
     'folderError.title': string;
     'folderError.retry': string;
@@ -214,6 +217,9 @@ export declare const en: {
     'search.hasMore': string;
     'menu.addWorkspace': string;
     'picker.loading': string;
+    'picker.search': string;
+    'picker.search.clear': string;
+    'picker.search.empty': string;
     'conflict.named': string;
     'folderError.title': string;
     'folderError.retry': string;

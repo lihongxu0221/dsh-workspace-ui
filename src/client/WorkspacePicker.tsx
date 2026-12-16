@@ -20,6 +20,7 @@ import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
 import type { DirectoryFlowOwnerProps, WorkspacePickerProps } from './contract/slots.ts'
 import { workspaceMenuLabels } from './workspace-labels.ts'
+import { filterWorkspaceRows } from './workspace-picker-search.ts'
 import css from './WorkspacePicker.module.css'
 
 const ADD_WORKSPACE = '::add-workspace'
@@ -99,12 +100,16 @@ export function WorkspacePickFlow({
   const [modalError, setModalError] = useState<string | null>(null)
   const [flowOpen, setFlowOpen] = useState(false)
   const [pickingFolder, setPickingFolder] = useState(false)
+  const [query, setQuery] = useState('')
   // One picking interaction at a time: while the flow is open (native chooser
   // pending, browse dialog up) or its pick is being adopted, every other
   // menu action stays disabled — a late outcome must not race a concurrent
   // selection or adoption.
   const flowBusy = flowOpen || pickingFolder
   useEffect(() => { onBusyChange?.(flowBusy) }, [flowBusy, onBusyChange])
+  // A search belongs to one opening: closing and reopening starts from the
+  // full list again.
+  useEffect(() => { if (open) setQuery('') }, [open])
 
   // The occupied hole gates the picking affordance: with no composed flow the
   // entry simply is not there (the seam's documented no-flow default). The
@@ -142,11 +147,14 @@ export function WorkspacePickFlow({
     workspaces,
     workspace => workspaceDisplayTitle(workspace.title, t('workspace.defaultName')),
   )
+  const labelOf = (workspace: WorkspaceView): string =>
+    labels.get(workspace.workspaceId)
+    ?? workspaceDisplayTitle(workspace.title, t('workspace.defaultName'))
+  const listed = filterWorkspaceRows(workspaces, labelOf, query)
   const items: MenuEntry[] = pinAdd
-    ? workspaces.map(workspace => ({
+    ? listed.map(workspace => ({
       id: workspace.workspaceId,
-      label: labels.get(workspace.workspaceId)
-        ?? workspaceDisplayTitle(workspace.title, t('workspace.defaultName')),
+      label: labelOf(workspace),
       icon: <IconFolderCloseRegular size={16} />,
       disabled: flowBusy,
     }))
@@ -154,7 +162,7 @@ export function WorkspacePickFlow({
   // Nothing listed and nothing to add with (a composition that mounts this
   // package without any directory-picker): an empty popover would claim a
   // choice that does not exist, so the anchor gesture shows nothing at all.
-  const menuIsEmpty = items.length === 0
+  const menuIsEmpty = pinAdd ? workspaces.length === 0 : addEntries.length === 0
 
   const closeModal = (): void => {
     setErrorOpen(false)
@@ -251,7 +259,17 @@ export function WorkspacePickFlow({
         open={open && !addIsTheOnlyEntry && !menuIsEmpty}
         anchor={null}
         items={items}
-        {...pinAdd ? { footer: addEntries } : {}}
+        {...pinAdd ? {
+          footer: addEntries,
+          maxVisibleRows: 8,
+          search: {
+            label: t('picker.search'),
+            clearLabel: t('picker.search.clear'),
+            value: query,
+            onChange: setQuery,
+            emptyMessage: t('picker.search.empty'),
+          },
+        } : {}}
         selectedId={selectedId}
         onSelect={handleSelect}
         onClose={onClose}

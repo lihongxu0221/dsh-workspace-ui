@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Search the workspace picker (`src/client/workspace-picker-search.ts`,
+  `WorkspacePicker.tsx`; synced from `@michengai/dsh-codex-ui` 2.4.0). The
+  picker now passes the host `Menu` its `search` and `maxVisibleRows` props
+  instead of building a listbox: rows filter case-insensitively on the
+  displayed label or the full host path, the query resets on every open, and
+  the pinned "Add workspace…" footer stays outside the filter.
+
 - Keep third-party `sidebar.session.action` buttons beside the new-session row
   (`src/client/sidebar/session-action.tsx`, `NewSessionButton.tsx`,
   `session-action-host.ts`; synced from `@michengai/dsh-codex-ui` 2.4.22 #116).
